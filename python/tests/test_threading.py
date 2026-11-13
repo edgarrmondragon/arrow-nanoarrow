@@ -23,6 +23,7 @@ same object concurrently.
 
 import sys
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
@@ -132,6 +133,34 @@ def test_shared_stream_consumed_concurrently() -> None:
 
     c_arrays = [na.c_array([i], na.int64()) for i in range(n_arrays)]
     stream = CArrayStream.from_c_arrays(c_arrays, na.c_schema(na.int64()))
+
+    def consume(barrier: threading.Barrier) -> list[int]:
+        barrier.wait()
+        return [na.Array(c_array).to_pylist()[0] for c_array in stream]
+
+    received = [value for values in run_concurrently(consume) for value in values]
+
+    # [0, 1, 2, ...]
+    assert sorted(received) == list(range(n_arrays))
+
+
+def test_shared_lazy_stream_consumed_concurrently() -> None:
+    """Test concurrent consumption of a shared stream from an iterable.
+
+    The iterable sleeps between items like a generator that does I/O. That
+    releases the GIL (or detaches the thread in a free-threaded build) while
+    an item is being produced, so other threads reach the stream's get_next()
+    callback while it's still busy. They must wait for it rather than fail, and
+    every array must be received by exactly one thread.
+    """
+    n_arrays = 200
+
+    def batches():
+        for i in range(n_arrays):
+            time.sleep(0.0001)
+            yield [i]
+
+    stream = CArrayStream.from_iterable(batches(), na.c_schema(na.int64()))
 
     def consume(barrier: threading.Barrier) -> list[int]:
         barrier.wait()
