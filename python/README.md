@@ -425,8 +425,9 @@ between threads:
   `iter_py()`, slicing it, or exporting it to another library.
 - **Array streams** (`CArrayStream`): several threads can consume the same
   stream, and each array goes to exactly one thread. This applies to streams
-  that nanoarrow creates from arrays in memory. Arrays are taken from the
-  stream one at a time; for parallelism, do the work on each array in the
+  that nanoarrow creates from arrays in memory (`CArrayStream.from_c_arrays()`)
+  or from a Python iterable (`CArrayStream.from_iterable()`). Arrays are taken
+  from the stream one at a time; for parallelism, do the work on each array in the
   thread that receives it. Consume a stream that reads Arrow IPC data (e.g.,
   from `nanoarrow.ipc.InputStream`) from one thread, and do the same for a
   stream from another library unless that library documents it as thread-safe.
